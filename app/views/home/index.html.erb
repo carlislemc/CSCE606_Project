@@ -29,7 +29,7 @@
       
       <% if session[:role].to_s == "faculty" %>
         <div id="faculty-buttons" class="button-container">
-          <%= link_to "Recomend a Student", new_recommendation_path, class: "action-button" %>
+          <%= link_to "Recommend a Student", new_recommendation_path, class: "action-button" %>
           <%= link_to "View My Recommendations", my_recommendations_view_path, class: "action-button" %> 
           <%= link_to "View Applicants", applicants_path, class: "action-button" %>
         </div>
@@ -49,7 +49,7 @@
         </div>
       
         <div id="faculty-buttons" class="button-container hidden">
-          <%= link_to "Recomend a Student", new_recommendation_path, class: "action-button" %>
+          <%= link_to "Recommend a Student", new_recommendation_path, class: "action-button" %>
           <%= link_to "View My Recommendations", my_recommendations_view_path, class: "action-button" %> 
           <%= link_to "View Applicants", applicants_path, class: "action-button" %>
         </div>
