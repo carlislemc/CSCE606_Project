@@ -73,6 +73,7 @@ class CoursesController < ApplicationController
     previous_ta = @course.ta.to_f
     previous_senior_grader = @course.senior_grader.to_f
     previous_grader = @course.grader.to_f
+    previous_pre_reqs = @course.pre_reqs
 
     if staffing_reduction_invalid?(@course, course_params)
       respond_to do |format|
@@ -84,8 +85,9 @@ class CoursesController < ApplicationController
 
     respond_to do |format|
       if @course.update(course_params)
-        staffing_changed = staffing_values_changed?(@course, previous_ta, previous_senior_grader, previous_grader)
-        rebuild_new_needs_csv if staffing_changed && assignments_present?
+        matching_inputs_changed = staffing_values_changed?(@course, previous_ta, previous_senior_grader, previous_grader) ||
+                                  @course.pre_reqs != previous_pre_reqs
+        rebuild_new_needs_csv if matching_inputs_changed && assignments_present?
         format.html { redirect_to courses_path, notice: "Course was successfully updated." }
         format.json { render json: { message: "Course updated successfully", id: @course.id }, status: :ok }
       else

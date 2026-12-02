@@ -83,7 +83,10 @@
         <div class="form-group"><%= f.label :ta %><%= f.text_field :ta, class: "form-control" %></div>
         <div class="form-group"><%= f.label :senior_grader %><%= f.text_field :senior_grader, class: "form-control" %></div>
         <div class="form-group"><%= f.label :grader %><%= f.text_field :grader, class: "form-control" %></div>
-        <div class="form-group"><%= f.label :pre_reqs %><%= f.text_field :pre_reqs, class: "form-control" %></div>
+        <div class="form-group">
+          <%= f.label :pre_reqs, "Pre-requisites" %>
+          <%= f.text_field :pre_reqs, class: "form-control", placeholder: "e.g. 121, 221" %>
+        </div>
         <div class="form-group">
           <button type="submit" class="btn btn-success">Save Course</button>
           <button type="button" id="cancel-form-btn" class="btn btn-secondary">Cancel</button>
@@ -120,7 +123,7 @@
                 <td contenteditable="true" class="editable" data-column="ta"><%= course.ta %></td>
                 <td contenteditable="true" class="editable" data-column="senior_grader"><%= course.senior_grader %></td>
                 <td contenteditable="true" class="editable" data-column="grader"><%= course.grader %></td>
-                <td><%= course.pre_reqs %></td>
+                <td contenteditable="true" class="editable" data-column="pre_reqs"><%= course.pre_reqs %></td>
               <% else %>
                 <td contenteditable="true" class="editable" data-column="course_name"><%= course.course_name %></td>
                 <td contenteditable="true" class="editable" data-column="course_number"><%= course.course_number %></td>
