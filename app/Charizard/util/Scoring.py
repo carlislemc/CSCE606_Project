@@ -1,134 +1,148 @@
 from models import Student, Course
-from util.Weighting import Buckets, Weights
+from util.Weighting import DEFAULT_SCORING_WEIGHTS, ScoringWeights, Weights
 
 # constants
-MINIMUM_REQUIRED_HOURS = 9
-BASE = 10
-NUM_BUCKETS = 5
+MINIMUM_REQUIRED_HOURS = 3
 
 
-def bucket_value(num_bucket: int) -> int:
-    """
-    bucket_value: returns value for the bucket based on input
-    :param num_bucket: the bucket number. Range of 1 to 5 - Integer
-    :return: overall bucket value based on an inverse relation with num_bucket
-    bucket 5 = 1
-    bucket 4 = 10
-    bucket 3 = 100
-    bucket 2 = 1000
-    bucket 1 = 10000
-    """
-    return BASE**(NUM_BUCKETS - num_bucket)
-
-
-# computer score override for priority and deny list
-def score_based_on_priority_and_deny_list(student, course):
+# Compute score override for priority and deny list.
+def score_based_on_priority_and_deny_list(
+    student,
+    course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+):
     if student.email in course.ta_priority_list:
-        return bucket_value(Buckets.HAS_PROF_PREF)
+        return weights.professor_preference
     elif student.email in course.ta_deny_list:
         return Weights.NINFINITY
     return Weights.NO_EFFECT
     
 
 # compute course preference
-def score_ranked_ta_preference(student: Student, course: Course) -> int:
+def score_ranked_ta_preference(
+    student: Student,
+    course: Course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
     Computes Course preferences based on student input
     :param student: Student object that is used to take into account preferences
     :param course: Course object that holds course numbers to compare with student preferences
-    :return: Returns bucket number based on student preference. If course is ranked highly, it is placed in
-    higher bucket. If not, then placed in lower bucker or given no effect.
+    :return: Configured weight based on the student's highest matching preference.
     """
-    pos_preference = -1
-    for course_number in course.course_numbers:
-        for idx, student_preference in enumerate(student.ranked_ta_preference):
-            if course_number == student_preference:
-                pos_preference = idx
-                break
-    if 0 <= pos_preference <= 1:
-        # if it is in their top 2 preferences, we put it in bucket 3
-        # if it is their 1st preference, 2*bucket_value, otherwise 1
-        return (2 - pos_preference) * bucket_value(Buckets.TA_RANKED_COURSE_TOP_2)
+    matching_positions = [
+        student.ranked_ta_preference.index(course_number)
+        for course_number in course.course_numbers
+        if course_number in student.ranked_ta_preference
+    ]
+    pos_preference = min(matching_positions, default=-1)
+
+    if pos_preference == 0:
+        return weights.first_choice
+    elif pos_preference == 1:
+        return weights.second_choice
     elif pos_preference >= 2:
-        return bucket_value(Buckets.TA_RANKED_COURSE_OTHER)
+        return weights.other_choice
     return Weights.NO_EFFECT
 
 
-def score_gpa(student: Student, _: Course = None) -> int:
+def score_gpa(
+    student: Student,
+    _: Course = None,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
-    Determines bucket based on student GPA. If GPA is higher than or equal to a 3.5,
-    then higher bucket
+    Determines a weight based on student GPA.
     :param student: Student obj that is used to get GPA
     :param _: unused Course obj added for compatibility with generic functions.
-    :return: Bucket int value based on GPA, if lower than 3.5 then no effect.
+    :return: Configured weight if GPA is at least 3.5, otherwise no effect.
     """
     if student.gpa >= 3.5:
-        return bucket_value(Buckets.GPA_ABOVE_3_5)
+        return weights.gpa_above_or_equal_3_5
     return Weights.NO_EFFECT
 
 
-def score_english_certification(student: Student, course: Course) -> int:
+def score_english_certification(
+    student: Student,
+    course: Course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
-    Determines bucket based on Students English Certification level. If 1 or 2, then delivers
-    appropriate bucket. If Level 3, it determines if the course is being taught by the student's advisor.
+    Determines a weight based on the student's English certification level. If Level 3,
+    it determines if the course is being taught by the student's advisor.
     If it is, it returns infinity. If it is not, it returns negative infinity
     :param student: Student obj that is used to get English Certification
     :param course: Course obj to determine if the course is taught by advisor
-    :return: Bucket value based on English certification. Otherwise determine if advisor
+    :return: Configured weight based on English certification and advisor status.
     """
     if student.english_certification_level == 1:
-        return bucket_value(Buckets.ENGL_LEVEL_1)
+        return weights.english_level_1
     elif student.english_certification_level == 2:
-        return bucket_value(Buckets.ENGL_LEVEL_2)
+        return weights.english_level_2
     else:
-        if student.advisor_email == course.faculty_email:
-            return Weights.INFINITY
-        else:
+        if student.advisor_email != course.faculty_email:
             return Weights.NINFINITY
+        if student.degree_type == Student.DegreeType.PHD:
+            return Weights.INFINITY
+        return Weights.NO_EFFECT
 
 
-def score_degree_type(student: Student, _: Course = None) -> int:
+def score_degree_type(
+    student: Student,
+    _: Course = None,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
     Determines degree type to ensure preference is given to Phd Students
     :param student: Student obj that is used to get Student degree type
     :param _: Unused Course obj for compatibility with generics
-    :return: Bucket value if PhD. Otherwise, return no effect to the weight
+    :return: Configured PhD weight. Otherwise, return no effect.
     """
     if student.degree_type == Student.DegreeType.PHD:
-        return bucket_value(Buckets.DEG_TYPE_PHD)
+        return weights.phd_degree
     return Weights.NO_EFFECT
 
 
-def score_previous_ta_for_course(student: Student, course: Course) -> int:
+def score_previous_ta_for_course(
+    student: Student,
+    course: Course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
     Determines score based on if student previously TA'd for course.
     :param student: Student obj with courses the student has TA'd for
     :param course: Course obj that is used to compare with the courses the student has
     TA'd for
-    :return: Value for bucket based on Student experience. Bucket valued higher if TA has experience
-    in course, otherwise no effect added to weight.
+    :return: Configured experience weight, otherwise no effect.
     """
     for student_ta_course in student.courses_ta:
         if student_ta_course in course.course_numbers:
-            return bucket_value(Buckets.PREV_TA_FOR_THIS_COURSE)
+            return weights.previous_ta_for_course
     return Weights.NO_EFFECT
 
 
-def score_courses_taken_at_tamu(student: Student, course: Course) -> int:
+def score_courses_taken_at_tamu(
+    student: Student,
+    course: Course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
     Determines score based on if student previously taken course at TAMU.
     :param student: Student obj with courses the student has taken
     :param course: Course obj that is used to compare with the courses the student has taken
-    :return: Bucket value based on student's previous courses. If course is taken, return
-    appropriate bucket value, or no effect if course is not taken
+    :return: Configured course-history weight, or no effect if the course was not taken.
     """
     for student_taken_course in student.courses_taken_tamu:
         if student_taken_course in course.course_numbers:
-            return bucket_value(Buckets.HAS_TAKEN_COURSE)
+            return weights.course_taken_at_tamu
     return Weights.NO_EFFECT
 
 
-def score_prereqs(student: Student, course: Course) -> int:
+def score_prereqs(
+    student: Student,
+    course: Course,
+    weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
+) -> int:
     """
     Determine if the student meets the prereqs for a given course.
     If they meet the prereqs with courses they've taken at TAMU alone, they get the highest weight for this function
@@ -139,20 +153,23 @@ def score_prereqs(student: Student, course: Course) -> int:
     :return: Weight as described above.
     """
 
+    if not course.preferred_prerequisites:
+        return Weights.NO_EFFECT
+
     is_taken = [False for _ in course.preferred_prerequisites]
     for i, prereq in enumerate(course.preferred_prerequisites):
         if prereq in student.courses_taken_tamu:
             is_taken[i] = True
 
     if all(is_taken):
-        return bucket_value(Buckets.ALL_PREREQS_AT_TAMU)
+        return weights.all_prerequisites_at_tamu
 
     # all satisfied
     for i, prereq in enumerate(course.preferred_prerequisites):
         if prereq in student.courses_taken_other_university:
             is_taken[i] = True
     if all(is_taken):
-        return bucket_value(Buckets.ALL_PREREQS_ANY)
+        return weights.all_prerequisites_anywhere
     # not all satisfied
     return Weights.NO_EFFECT
 

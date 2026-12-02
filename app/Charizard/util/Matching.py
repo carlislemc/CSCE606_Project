@@ -29,17 +29,17 @@ class MatchConfig:
     # Scoring functions that alter the weight between a Student, Course pair
     weight_functions: List[Callable[[Student, Course], int]]
     # Bucket Assignments for this type of matching
-    bucket_config: Weighting.Buckets
+    weight_config: Weighting.ScoringWeights
 
     def __init__(
             self,
             disqualifiers: List[Callable[[Student, Course], bool]],
             weight_functions: List[Callable[[Student, Course], int]],
-            bucket_config: Weighting.Buckets = Weighting.Buckets()
+            weight_config: Weighting.ScoringWeights = Weighting.DEFAULT_SCORING_WEIGHTS
     ):
         self.disqualifiers = disqualifiers
         self.weight_functions = weight_functions
-        self.bucket_config = bucket_config
+        self.weight_config = weight_config
 
 
 TA_MATCH_CONFIG = MatchConfig(
@@ -57,7 +57,7 @@ TA_MATCH_CONFIG = MatchConfig(
         Scoring.score_based_on_priority_and_deny_list,
         Scoring.score_prereqs,
     ],
-    bucket_config=Weighting.TaBuckets()
+    weight_config=Weighting.ScoringWeights()
 )
 
 SENIOR_GRADER_MATCH_CONFIG = MatchConfig(
@@ -73,7 +73,7 @@ SENIOR_GRADER_MATCH_CONFIG = MatchConfig(
         Scoring.score_based_on_priority_and_deny_list,
         Scoring.score_prereqs
     ],
-    bucket_config=Weighting.SeniorGraderBuckets()
+    weight_config=Weighting.ScoringWeights()
 )
 
 GRADER_MATCH_CONFIG = MatchConfig(
@@ -89,7 +89,7 @@ GRADER_MATCH_CONFIG = MatchConfig(
         Scoring.score_based_on_priority_and_deny_list,
         Scoring.score_prereqs
     ],
-    bucket_config=Weighting.GraderBuckets()
+    weight_config=Weighting.ScoringWeights()
 )
 
 
@@ -101,7 +101,7 @@ def compute_matching_weight(student: Student, course: Course, config: MatchConfi
 
     weight = sum(
         map(
-            lambda fn: fn(student, course),
+            lambda fn: fn(student, course, config.weight_config),
             config.weight_functions
         )
     )
@@ -130,7 +130,11 @@ def compute_ta_matches(students_np, courses_np):
 
     expanded_courses_np = np.array(expanded_courses)
 
-    weight_matrix = TA_Scoring.compute_ta_weight_matrix(filtered_students, expanded_courses_np)
+    weight_matrix = TA_Scoring.compute_ta_weight_matrix(
+        filtered_students,
+        expanded_courses_np,
+        TA_MATCH_CONFIG.weight_config
+    )
 
     weight_matrix = np.where(np.isneginf(weight_matrix), -1e6, weight_matrix)
 
@@ -192,7 +196,11 @@ def compute_senior_grader_matches(students_np, courses_np):
     courses_with_multiple_senior_graders = np.array([True if course.senior_grader_needed > 1 else False for course in courses_np])
     courses_with_duplicated_courses_np = np.concatenate((courses_np[courses_that_need_senior_grader], courses_np[courses_with_multiple_senior_graders]))
 
-    senior_grader_weights_matrix = SeniorGrader_Scoring.compute_senior_grader_weight_matrix(students_np[students_mask], courses_with_duplicated_courses_np)
+    senior_grader_weights_matrix = SeniorGrader_Scoring.compute_senior_grader_weight_matrix(
+        students_np[students_mask],
+        courses_with_duplicated_courses_np,
+        SENIOR_GRADER_MATCH_CONFIG.weight_config
+    )
 
     json_rows = []
     
@@ -236,7 +244,11 @@ def compute_grader_matches(students_np, courses_np):
         # Assumption is that there will only be 2 graders at most
     courses_with_multiple_graders = np.array([True if course.graders_needed > 1 else False for course in courses_np])
     courses_with_duplicated_courses_np = np.concatenate((courses_np[courses_that_need_grader], courses_np[courses_with_multiple_graders]))
-    grader_weights_matrix = Grader_Scoring.compute_grader_weight_matrix(students_np[students_mask], courses_with_duplicated_courses_np)
+    grader_weights_matrix = Grader_Scoring.compute_grader_weight_matrix(
+        students_np[students_mask],
+        courses_with_duplicated_courses_np,
+        GRADER_MATCH_CONFIG.weight_config
+    )
 
     json_rows = []
         

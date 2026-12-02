@@ -1,43 +1,23 @@
-class Buckets:
-    TA_RANKED_COURSE_TOP_2 = 3
-    TA_RANKED_COURSE_OTHER = 4
-
-    GPA_ABOVE_3_5 = 2
-
-    ENGL_LEVEL_1 = 3
-    ENGL_LEVEL_2 = 5
-
-    DEG_TYPE_PHD = 1
-
-    PREV_TA_FOR_THIS_COURSE = 1
-
-    HAS_TAKEN_COURSE = 2
-
-    HAS_PROF_PREF = 1
-
-    ALL_PREREQS_AT_TAMU = 2
-    ALL_PREREQS_ANY = 3
+from dataclasses import dataclass
 
 
-class TaBuckets(Buckets):
+@dataclass(frozen=True)
+class ScoringWeights:
+    first_choice: int = 200
+    second_choice: int = 100
+    other_choice: int = 10
+    gpa_above_or_equal_3_5: int = 1000
+    english_level_1: int = 100
+    english_level_2: int = 1
+    phd_degree: int = 10000
+    previous_ta_for_course: int = 10000
+    course_taken_at_tamu: int = 1000
+    professor_preference: int = 10000
+    all_prerequisites_at_tamu: int = 1000
+    all_prerequisites_anywhere: int = 100
 
-    def __init__(self):
-        # override bucket values from Weighting.Buckets as desired...
-        pass    # pragma: no cover
 
-
-class SeniorGraderBuckets(Buckets):
-
-    def __init__(self):
-        # override bucket values from Weighting.Buckets as desired...
-        pass    # pragma: no cover
-
-
-class GraderBuckets(Buckets):
-
-    def __init__(self):
-        # override bucket values from Weighting.Buckets as desired...
-        pass    # pragma: no cover
+DEFAULT_SCORING_WEIGHTS = ScoringWeights()
 
 
 class Weights:

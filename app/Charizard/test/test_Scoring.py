@@ -4,17 +4,28 @@ from typing import List
 from util import Scoring
 from models.Course import Course
 from models.Student import DegreeType, Student
-from util.Weighting import Buckets, Weights
+from util.Weighting import ScoringWeights, Weights
 
 
-class BucketValue(unittest.TestCase):
+class ScoringWeightsTest(unittest.TestCase):
 
-    def testBucketValue(self):
-        for i in range(Scoring.NUM_BUCKETS):
-            self.assertEqual(
-                Scoring.bucket_value(i),
-                pow(Scoring.BASE, (Scoring.NUM_BUCKETS - i))
-            )
+    def testWeightsCanBeConfiguredByName(self):
+        weights = ScoringWeights(first_choice=250, phd_degree=500)
+
+        self.assertEqual(weights.first_choice, 250)
+        self.assertEqual(weights.phd_degree, 500)
+
+    def testNamedWeightsControlScoring(self):
+        weights = ScoringWeights(first_choice=250)
+        student = Student.get_empty_model()
+        course = Course.get_empty_model()
+        student.ranked_ta_preference = ["121"]
+        course.course_numbers = ["121"]
+
+        self.assertEqual(
+            Scoring.score_ranked_ta_preference(student, course, weights),
+            250
+        )
 
 
 class BelowEnrollmentDisqualifier(unittest.TestCase):
@@ -151,8 +162,18 @@ class PrereqsScoring(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.ALL_PREREQS_AT_TAMU)
+            1000
         )
+
+    def testNoPrereqsHaveNoEffect(self):
+        self.TestCourse.preferred_prerequisites = []
+
+        result: int = Scoring.score_prereqs(
+            self.TestStudent,
+            self.TestCourse
+        )
+
+        self.assertEqual(result, Weights.NO_EFFECT)
 
     def testAllPrereqsSatisfiedMixedLocations(self):
         self.TestStudent.courses_taken_tamu = [_ for _ in self.TestPrereqs[:2]]
@@ -165,7 +186,7 @@ class PrereqsScoring(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.ALL_PREREQS_ANY)
+            100
         )
 
     def testAllPrereqsSatisfiedOutsideTamu(self):
@@ -179,7 +200,7 @@ class PrereqsScoring(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.ALL_PREREQS_ANY)
+            100
         )
 
     def testMissingPrereqsHaveNoEffect(self):
@@ -218,7 +239,7 @@ class PriorityAndDenyListScoring(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.HAS_PROF_PREF)
+            10000
         )
 
     def testStudentInDenyList(self):
@@ -254,7 +275,7 @@ class DegreeTypeScoring(unittest.TestCase):
         degree_types_to_score = {
             DegreeType.MASTERS_THESIS: 0,
             DegreeType.MASTERS_NON_THESIS: 0,
-            DegreeType.PHD: Scoring.bucket_value(1)
+            DegreeType.PHD: 10000
         }
 
         for deg_type in degree_types_to_score:
@@ -292,7 +313,7 @@ class TestScoreRankedTAPreference(unittest.TestCase):
 
         self.assertEqual(
             result,
-            2 * Scoring.bucket_value(Buckets.TA_RANKED_COURSE_TOP_2)
+            200
         )
 
     def testSecondChoice(self):
@@ -304,7 +325,7 @@ class TestScoreRankedTAPreference(unittest.TestCase):
 
         self.assertEqual(
             result,
-            1 * Scoring.bucket_value(Buckets.TA_RANKED_COURSE_TOP_2)
+            100
         )
 
     def testOtherChoice(self):
@@ -316,7 +337,22 @@ class TestScoreRankedTAPreference(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.TA_RANKED_COURSE_OTHER)
+            10
+        )
+
+    def testMultipleCourseNumbersUseBestPreference(self):
+        self.testCourse.course_numbers = [
+            self.testCourseNumberThree,
+            self.testCourseNumberOne
+        ]
+        result = Scoring.score_ranked_ta_preference(
+            self.testStudent,
+            self.testCourse
+        )
+
+        self.assertEqual(
+            result,
+            200
         )
 
     def testNotChosen(self):
@@ -344,7 +380,7 @@ class TestScoreGPA(unittest.TestCase):
         result = Scoring.score_gpa(self.testStudent)
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.GPA_ABOVE_3_5)
+            1000
         )
 
     def testGpaEq3Pt5(self):
@@ -352,7 +388,7 @@ class TestScoreGPA(unittest.TestCase):
         result = Scoring.score_gpa(self.testStudent)
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.GPA_ABOVE_3_5)
+            1000
         )
 
     def testGpaLessThan3Pt5(self):
@@ -385,7 +421,7 @@ class TestScoreEnglishCertification(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.ENGL_LEVEL_1)
+            100
         )
 
     def testEnglishLevel2(self):
@@ -397,11 +433,12 @@ class TestScoreEnglishCertification(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.ENGL_LEVEL_2)
+            1
         )
 
     def testEnglishLevelThreeOrHigherAdvisorsCourse(self):
         self.testStudent.english_certification_level = 3
+        self.testStudent.degree_type = DegreeType.PHD
         self.testStudent.advisor_email = self.testCourseInstructor
         self.testCourse.faculty_email = self.testCourseInstructor
 
@@ -415,8 +452,25 @@ class TestScoreEnglishCertification(unittest.TestCase):
             Weights.INFINITY
         )
 
+    def testEnglishLevelThreeMastersAdvisorsCourseHasNoBonus(self):
+        self.testStudent.english_certification_level = 3
+        self.testStudent.degree_type = DegreeType.MASTERS_THESIS
+        self.testStudent.advisor_email = self.testCourseInstructor
+        self.testCourse.faculty_email = self.testCourseInstructor
+
+        result = Scoring.score_english_certification(
+            self.testStudent,
+            self.testCourse
+        )
+
+        self.assertEqual(
+            result,
+            Weights.NO_EFFECT
+        )
+
     def testEnglishLevelThreeOrHigherNotAdvisorCourse(self):
         self.testStudent.english_certification_level = 3
+        self.testStudent.degree_type = DegreeType.MASTERS_NON_THESIS
         self.testCourse.faculty_email = self.testCourseInstructor
         self.testStudent.advisor_email = self.testNonInstructorAdvisor
 
@@ -444,7 +498,7 @@ class TestScoreDegreeType(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.DEG_TYPE_PHD)
+            10000
         )
 
     def testDegreeTypeMastersNonThesis(self):
@@ -490,7 +544,7 @@ class TestScorePreviousTAForCourse(unittest.TestCase):
 
         self.assertEqual(
             result,
-            Scoring.bucket_value(Buckets.PREV_TA_FOR_THIS_COURSE)
+            10000
         )
 
     def testStudentHasNotTAdCourse(self):
@@ -528,7 +582,7 @@ class TestCoursesTaken(unittest.TestCase):
         self.test_course.course_numbers = ['NotTestCourseNum', 'TestCourseNum']
         result = Scoring.score_courses_taken_at_tamu(self.test_student, self.test_course)
 
-        self.assertEqual(result, Scoring.bucket_value(2))
+        self.assertEqual(result, 1000)
 
 
 class TestInstructorAndTASame(unittest.TestCase):
