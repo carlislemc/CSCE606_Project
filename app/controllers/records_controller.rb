@@ -33,6 +33,44 @@ class RecordsController < ApplicationController
     @grader = Course.sum(:grader).to_i
   end
 
+  def perform_swap
+    table = params[:table].to_s
+    model = {
+      "ta_matches" => TaMatch,
+      "senior_grader_matches" => SeniorGraderMatch,
+      "grader_matches" => GraderMatch
+    }[table]
+
+    unless model
+      redirect_back fallback_location: all_records_path, alert: "Cannot swap in this table."
+      return
+    end
+
+    from_record = model.find(params[:from_id])
+    to_record = model.find(params[:to_id])
+
+    if from_record == to_record
+      redirect_to all_records_path(table: table), alert: "Choose two different assignments."
+      return
+    end
+
+    model.transaction do
+      from_data = from_record.attributes.slice("stu_name", "stu_email", "uin")
+      to_data = to_record.attributes.slice("stu_name", "stu_email", "uin")
+      temporary_uin = "SWAP-TEMP-#{from_record.id}-#{SecureRandom.hex(6)}"
+
+      from_record.update_columns(uin: temporary_uin)
+      to_record.update!(from_data)
+      from_record.update!(to_data)
+    end
+
+    redirect_to all_records_path(table: table), notice: "Assignments swapped successfully!"
+  rescue ActiveRecord::RecordNotFound
+    redirect_back fallback_location: all_records_path(table: table), alert: "One or both assignments were not found."
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::StatementInvalid => e
+    redirect_back fallback_location: all_records_path(table: table), alert: "Swap failed: #{e.message}"
+  end
+
   # Admin function to toggle assignment
   def toggle_assignment
     model = params[:table].classify.constantize
