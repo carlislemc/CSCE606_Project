@@ -289,14 +289,32 @@ class RecordsController < ApplicationController
       redirect_back fallback_location: all_records_path, alert: "Unsupported table for export." and return
     end
 
-    records = model_class.all
+    records = model_class.all.to_a
     excluded_columns = %w[id created_at updated_at]
     headers = model_class.column_names - excluded_columns
+    match_export = table_name.end_with?("_matches")
+
+    if match_export
+      applicants = Applicant
+                   .where(uin: records.map(&:uin))
+                   .or(Applicant.where(email: records.map(&:stu_email)))
+                   .to_a
+      applicants_by_uin = applicants.index_by { |applicant| applicant.uin.to_s }
+      applicants_by_email = applicants.index_by { |applicant| applicant.email.to_s.downcase }
+      headers += %w[degree advisor]
+    end
 
     csv_data = CSV.generate(headers: true) do |csv|
       csv << headers
-      records.find_each do |record|
-        csv << headers.map { |header| record.public_send(header) }
+      records.each do |record|
+        values = headers.map do |header|
+          next record.public_send(header) unless match_export && %w[degree advisor].include?(header)
+
+          applicant = applicants_by_email[record.stu_email.to_s.downcase] ||
+                      applicants_by_uin[record.uin.to_s]
+          applicant&.public_send(header).presence || "N/A"
+        end
+        csv << values
       end
     end
 
