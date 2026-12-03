@@ -63,6 +63,14 @@
         </div>
 
         <div class="full-width">
+          <%= f.label :choice_rank, "Recommendation Choice" %>
+          <%= f.select :choice_rank,
+                [["1st choice", 1], ["2nd choice", 2], ["3rd choice", 3], ["4th choice", 4]],
+                { prompt: "Select recommendation choice" },
+                required: true, class: "form-control" %>
+        </div>
+
+        <div class="full-width">
           <%= f.label :additionalfeedback, "Additional Feedback about this student" %>
           <%= f.text_area :additionalfeedback, rows: 4 %>
         </div>

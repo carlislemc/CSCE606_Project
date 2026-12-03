@@ -13,6 +13,9 @@ class ScoringWeights:
     previous_ta_for_course: int = 10000
     course_taken_at_tamu: int = 1000
     professor_preference: int = 10000
+    professor_preference_second_choice: int = 9000
+    professor_preference_third_choice: int = 8500
+    professor_preference_fourth_choice: int = 8000
     all_prerequisites_at_tamu: int = 1000
     all_prerequisites_anywhere: int = 100
 

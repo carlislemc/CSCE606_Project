@@ -26,7 +26,8 @@
       <th onclick="sortTable(2)">Course</th>
       <th onclick="sortTable(3)">TA/Grader</th>
       <th onclick="sortTable(4)">Feedback</th>
-      <th onclick="sortTable(5)">Additional Feedback</th>
+      <th onclick="sortTable(5)">Choice</th>
+      <th onclick="sortTable(6)">Additional Feedback</th>
       <th>Delete</th>
     </tr>
   </thead>
@@ -38,6 +39,7 @@
         <td><%= recommendation.course %></td>
         <td><%= recommendation.selectionsTA %></td>
         <td><%= recommendation.feedback %></td>
+        <td><%= recommendation.choice_rank.ordinalize %> choice</td>
         <td><%= recommendation.additionalfeedback %></td>
         <td>
           <%= link_to "Edit", edit_recommendation_path(recommendation),  class: "action-button" %>

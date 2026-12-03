@@ -11,10 +11,21 @@ def score_based_on_priority_and_deny_list(
     course,
     weights: ScoringWeights = DEFAULT_SCORING_WEIGHTS
 ):
-    if student.email in course.ta_priority_list:
-        return weights.professor_preference
-    elif student.email in course.ta_deny_list:
+    student_email = student.email.lower().strip()
+    if student_email in [email.lower().strip() for email in course.ta_deny_list]:
         return Weights.NINFINITY
+
+    choice_rank = course.ta_preference_ranks.get(student_email)
+    if choice_rank is not None:
+        return {
+            1: weights.professor_preference,
+            2: weights.professor_preference_second_choice,
+            3: weights.professor_preference_third_choice,
+            4: weights.professor_preference_fourth_choice,
+        }[choice_rank]
+
+    if student_email in [email.lower().strip() for email in course.ta_priority_list]:
+        return weights.professor_preference
     return Weights.NO_EFFECT
     
 

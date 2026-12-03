@@ -29,6 +29,7 @@ class ProfessorFeedback(DataModel):
         SELECTED_STUDENT = "Select a TA/Grader"
         SELECTED_COURSE = "Course (e.g. CSCE 421)"
         FEEDBACK = "Feedback"
+        RECOMMENDATION_CHOICE = "Recommendation Choice"
         EXTRA_COMMENTS = "Additional Feedback about this student"
 
         COLUMNS = [
@@ -38,11 +39,12 @@ class ProfessorFeedback(DataModel):
             SELECTED_STUDENT,
             SELECTED_COURSE,
             FEEDBACK,
+            RECOMMENDATION_CHOICE,
             EXTRA_COMMENTS,
         ]
 
     def __init__(self, timestamp, professor_email, professor_name, selected_student_name, selected_student_email,
-                 selected_course, student_feedback, extra_comments):
+                 selected_course, student_feedback, recommendation_choice, extra_comments):
         self.timestamp = timestamp
         self.professor_email = professor_email
         self.professor_name = professor_name
@@ -50,6 +52,7 @@ class ProfessorFeedback(DataModel):
         self.selected_student_email = selected_student_email
         self.selected_course = selected_course
         self.student_feedback = student_feedback
+        self.recommendation_choice = recommendation_choice
         self.extra_comments = extra_comments
 
     def __eq__(self, other: ProfessorFeedback) -> bool:     # pragma: no cover
@@ -61,6 +64,7 @@ class ProfessorFeedback(DataModel):
             self.selected_student_email == other.selected_student_email and \
             self.selected_course == other.selected_course and \
             self.student_feedback == other.student_feedback and \
+            self.recommendation_choice == other.recommendation_choice and \
             self.extra_comments == other.extra_comments
 
     def __str__(self):      # pragma: no cover
@@ -71,6 +75,7 @@ class ProfessorFeedback(DataModel):
                f'{self.selected_student_email=},' \
                f'{self.selected_course=},' \
                f'{self.student_feedback=},' \
+               f'{self.recommendation_choice=},' \
                f'{self.extra_comments=}'
 
     @classmethod
@@ -83,6 +88,7 @@ class ProfessorFeedback(DataModel):
             selected_student_email='',
             selected_course='',
             student_feedback=FeedbackType.WANT_TO_WORK_WITH_STUDENT,
+            recommendation_choice=2,
             extra_comments=''
         )
 
@@ -110,3 +116,11 @@ class ProfessorFeedback(DataModel):
             if value not in self.feedback_string_to_type:
                 raise Exception(f"invalid professor feedback format '{value}'")
             self.student_feedback = self.feedback_string_to_type[value]
+        elif field_title == ProfessorFeedback.DataFormat.RECOMMENDATION_CHOICE:
+            try:
+                choice = int(value)
+            except (TypeError, ValueError):
+                raise Exception(f"invalid recommendation choice '{value}'")
+            if choice not in range(1, 5):
+                raise Exception(f"invalid recommendation choice '{value}'")
+            self.recommendation_choice = choice

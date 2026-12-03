@@ -54,6 +54,7 @@
             <th>Course</th>
             <th>TA/Grader</th>
             <th>Feedback</th>
+            <th>Choice</th>
             <th>Additional Feedback</th>
             <th style="width: 110px;">Edit</th>
             <th style="width: 130px;">Delete</th>
@@ -68,6 +69,7 @@
                 <td><%= recommendation.course %></td>
                 <td><%= recommendation.selectionsTA %></td>
                 <td><%= recommendation.feedback %></td>
+                <td><%= recommendation.choice_rank.ordinalize %> choice</td>
                 <td><%= recommendation.additionalfeedback %></td>
                 <td><%= link_to "Edit", edit_recommendation_path(recommendation),  class: "action-button" %></td>
                 <td>

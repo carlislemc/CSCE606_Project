@@ -385,7 +385,7 @@ class TaAssignmentsController < ApplicationController
   # This method is used to generate the CSV files for the recommendations
   def generate_csv_recommendations(records)
     CSV.generate(headers: true) do |csv|
-      csv << [ "Timestamp", "Email Address", "Your Name (first and last)", "Select a TA/Grader", "Course (e.g. CSCE 421)", "Feedback", "Additional Feedback about this student" ]
+      csv << [ "Timestamp", "Email Address", "Your Name (first and last)", "Select a TA/Grader", "Course (e.g. CSCE 421)", "Feedback", "Recommendation Choice", "Additional Feedback about this student" ]
       records.each do |record|
         csv << [
           record.created_at.strftime("%m/%d/%Y %H:%M:%S"),
@@ -394,6 +394,7 @@ class TaAssignmentsController < ApplicationController
           record.selectionsTA,
           record.course,
           record.feedback,
+          record.choice_rank,
           record.additionalfeedback
         ]
       end

@@ -1,5 +1,6 @@
 import unittest
 from models.Course import Course
+from models.Professor import FeedbackType, ProfessorFeedback
 
 
 class TestSetByColumn(unittest.TestCase):
@@ -290,5 +291,41 @@ class TestSetByColumn(unittest.TestCase):
 
 
 class TestAugmentCoursesWithPrefs(unittest.TestCase):
-    # TODO: @dhruv414
-    pass
+    def setUp(self):
+        self.course = Course.get_empty_model()
+        self.course.course_numbers = ["121"]
+        self.course.faculty_email = "prof@tamu.edu"
+
+    def preference(self, feedback, choice):
+        preference = ProfessorFeedback.get_empty_model()
+        preference.professor_email = self.course.faculty_email
+        preference.selected_course = "121"
+        preference.selected_student_email = "student@tamu.edu"
+        preference.student_feedback = feedback
+        preference.recommendation_choice = choice
+        return preference
+
+    def testAddsRecommendationAndChoiceRank(self):
+        Course.augment_courses_with_prefs(
+            [self.course],
+            [self.preference(FeedbackType.RECOMMEND_AS_GOOD_TA_GRADER, 4)]
+        )
+
+        self.assertEqual(
+            4,
+            self.course.ta_preference_ranks["student@tamu.edu"]
+        )
+
+    def testKeepsStrongestRankWhenRecommendedMoreThanOnce(self):
+        Course.augment_courses_with_prefs(
+            [self.course],
+            [
+                self.preference(FeedbackType.WANT_TO_WORK_WITH_STUDENT, 2),
+                self.preference(FeedbackType.RECOMMEND_AS_GOOD_TA_GRADER, 1),
+            ]
+        )
+
+        self.assertEqual(
+            1,
+            self.course.ta_preference_ranks["student@tamu.edu"]
+        )

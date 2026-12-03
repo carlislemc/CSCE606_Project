@@ -109,6 +109,8 @@ class RecommendationsController < ApplicationController
 
   # This method generates a CSV file from the recommendations
   def recommendation_params
-    params.require(:recommendation).permit(:email, :name, :course, :selectionsTA, :feedback, :additionalfeedback)
+    params.require(:recommendation).permit(
+      :email, :name, :course, :selectionsTA, :feedback, :additionalfeedback, :choice_rank
+    )
   end
 end

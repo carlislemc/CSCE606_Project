@@ -37,7 +37,8 @@ class Course(DataModel):
 
     def __init__(self, course_name, course_numbers, is_writing_or_comm_course, section_ids, instructor, faculty_email,
                  tas_needed, senior_grader_needed, graders_needed,
-                 ta_priority_list=None, ta_deny_list=None, preferred_prerequisites=None):
+                 ta_priority_list=None, ta_deny_list=None, preferred_prerequisites=None,
+                 ta_preference_ranks=None):
         self.course_name: str = course_name
         self.course_numbers: List[str] = course_numbers
         self.is_writing_or_comm_course: bool = is_writing_or_comm_course
@@ -49,6 +50,7 @@ class Course(DataModel):
         self.graders_needed: int = graders_needed
         self.ta_priority_list: List[str] = ta_priority_list if ta_priority_list else []
         self.ta_deny_list: List[str] = ta_deny_list if ta_deny_list else []
+        self.ta_preference_ranks = ta_preference_ranks if ta_preference_ranks else {}
         self.preferred_prerequisites: List[str] = preferred_prerequisites if preferred_prerequisites else []
 
     def __eq__(self, other: Course):  # pragma: no cover
@@ -65,6 +67,7 @@ class Course(DataModel):
             self.graders_needed == other.graders_needed and \
             self.ta_priority_list == other.ta_priority_list and \
             self.ta_deny_list == other.ta_deny_list and \
+            self.ta_preference_ranks == other.ta_preference_ranks and \
             self.preferred_prerequisites == other.preferred_prerequisites
 
     def __str__(self) -> str:  # pragma: no cover
@@ -78,6 +81,7 @@ class Course(DataModel):
                f'{self.graders_needed=},' \
                f'{self.ta_priority_list=},' \
                f'{self.ta_deny_list=},' \
+               f'{self.ta_preference_ranks=},' \
                f'{self.preferred_prerequisites=}'
 
     @classmethod
@@ -94,6 +98,7 @@ class Course(DataModel):
             graders_needed=0,
             ta_priority_list=[],
             ta_deny_list=[],
+            ta_preference_ranks={},
             preferred_prerequisites=[],
         )
 
@@ -125,7 +130,15 @@ class Course(DataModel):
             for course in courses:
                 if preference.professor_email == course.faculty_email and \
                         preference.selected_course in course.course_numbers:
-                    if preference.student_feedback == FeedbackType.WANT_TO_WORK_WITH_STUDENT:
+                    if preference.student_feedback in (
+                        FeedbackType.WANT_TO_WORK_WITH_STUDENT,
+                        FeedbackType.RECOMMEND_AS_GOOD_TA_GRADER,
+                    ):
                         course.ta_priority_list.append(preference.selected_student_email)
+                        current_rank = course.ta_preference_ranks.get(preference.selected_student_email)
+                        new_rank = preference.recommendation_choice
+                        course.ta_preference_ranks[preference.selected_student_email] = (
+                            new_rank if current_rank is None else min(current_rank, new_rank)
+                        )
                     elif preference.student_feedback == FeedbackType.DO_NOT_WANT_TO_WORK_WITH_STUDENT:
                         course.ta_deny_list.append(preference.selected_student_email)

@@ -129,6 +129,21 @@ class TestSetByColumn(unittest.TestCase):
             self.testProfessor.student_feedback
         )
 
+    def testRecommendationChoice(self):
+        self.testProfessor.set_by_column(
+            ProfessorFeedback.DataFormat.RECOMMENDATION_CHOICE,
+            3
+        )
+
+        self.assertEqual(3, self.testProfessor.recommendation_choice)
+
+    def testInvalidRecommendationChoice(self):
+        with self.assertRaises(Exception):
+            self.testProfessor.set_by_column(
+                ProfessorFeedback.DataFormat.RECOMMENDATION_CHOICE,
+                5
+            )
+
     def testFeedbackRecommend(self):
         test_feedback_string = 'I would recommend this person as a good TA/grader'
         expected_feedback: Professor.FeedbackType = Professor.FeedbackType.RECOMMEND_AS_GOOD_TA_GRADER

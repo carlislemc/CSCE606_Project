@@ -242,6 +242,36 @@ class PriorityAndDenyListScoring(unittest.TestCase):
             10000
         )
 
+    def testStudentRecommendationChoiceWeights(self):
+        self.TestStudent.email = self.TestPriorityStudentEmail
+        expected_weights = {1: 10000, 2: 7500, 3: 5000, 4: 2500}
+
+        for choice, expected_weight in expected_weights.items():
+            with self.subTest(choice=choice):
+                self.TestCourse.ta_preference_ranks = {
+                    self.TestPriorityStudentEmail.lower(): choice
+                }
+                result = Scoring.score_based_on_priority_and_deny_list(
+                    self.TestStudent,
+                    self.TestCourse
+                )
+
+                self.assertEqual(result, expected_weight)
+
+    def testFirstChoiceRecommendationEqualsPhdWeight(self):
+        self.TestStudent.email = self.TestPriorityStudentEmail
+        self.TestCourse.ta_preference_ranks = {
+            self.TestPriorityStudentEmail.lower(): 1
+        }
+
+        recommendation = Scoring.score_based_on_priority_and_deny_list(
+            self.TestStudent,
+            self.TestCourse
+        )
+        self.TestStudent.degree_type = DegreeType.PHD
+
+        self.assertEqual(recommendation, Scoring.score_degree_type(self.TestStudent))
+
     def testStudentInDenyList(self):
         self.TestStudent.email = self.TestDeniedStudentEmail
         self.TestCourse.ta_deny_list = [self.TestDeniedStudentEmail]
